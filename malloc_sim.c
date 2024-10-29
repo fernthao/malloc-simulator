@@ -46,7 +46,7 @@ void allocateMem(int heap[], int size, int data) {
 		prev = current;
 		current = current->next;
 	}
-	if (current == NULL && current->freesz < size) {
+	if (current->freesz < size) {
 		printf("Unable to find block of memory with sufficient size.");
 		return;
 	}
