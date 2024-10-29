@@ -47,13 +47,15 @@ void allocateMem(int heap[], int size, int data) {
 		current = current->next;
 	}
 	if (current->freesz < size) {
-		printf("Unable to find block of memory with sufficient size.");
+		printf("Unable to find block of memory with sufficient size.\n");
 		return;
 	}
-
+	// DEBUG
+	printf("Allocate size %d at %d %d %p\n", size, current->freeat, current->freesz, current->next);
 	// Fill data
-	int i;
-	for (i = current->freeat; i<size; i++) {
+	int start = current->freeat -1;
+	int i = start;
+	for (; i < current->freeat + size - 1; i++) {
 		heap[i] = data;
 	}
 
@@ -73,23 +75,55 @@ void allocateMem(int heap[], int size, int data) {
 		free(current);
 		prev->next = next;
 	}
+
+	// Store the allocation
+	
 }
 
 // TODO: have a allocationList array to keep track of previous allocations
 void freeMem(int heap[], int heapsize, int data) {
-	int findex;
+	int findex = -1;
 	for (int i=0; i < heapsize; i++) {
 		if (heap[i] == data) {
 			findex = i;
 		}
 	}
+	if (findex == -1) {
+		return;
+	}
 	int freeat = findex;
 	while (heap[findex] == data) {
-		heap[findex] = 0;
+		heap[findex] = -1;
 		findex++;
 	}
 	int freesz = findex - freeat;
 	insertAtStart(freeat, freesz);
+}
+
+void printFreelist() {
+	printf("freeatlist=");
+	Node* cur = freelistHead;
+	if (cur == NULL) {
+		printf("Empty list");
+	} else {
+		while (cur != NULL) {
+			printf("%d", cur->freeat);
+			if (cur->next != NULL)  printf(";");
+			cur = cur->next;
+		}
+	}
+	printf("\nfreeszlist=");
+	cur = freelistHead;
+	if (cur == NULL) {
+		printf("Empty list");
+	} else {
+		while (cur != NULL) {
+			printf("%d", cur->freesz);
+			if (cur->next != NULL)  printf(";");
+			cur = cur->next;
+		}
+	}
+	printf("\n");
 }
 
 int main() {
@@ -99,12 +133,17 @@ int main() {
 	const int MAXR = 9;
 	const int HEAPSZ = 100;
 	const double PROBF = 0.3;
-
-	int heap[5000];
+	
 	int srandSwitch;
 
+	// Initialize heap and allocation lists
+	int heap[5000];
+	for (int i=0; i<5000; i++) {
+		heap[i] = -1;
+	}
+
 	// At start, all memory is free
-	insertAtStart(0, HEAPSZ);
+	insertAtStart(1, HEAPSZ);
 
 	// A switch for srand
 	int a;
@@ -127,29 +166,31 @@ int main() {
 	// Simulator
 	for (int t=1; t <= MAXE; t++) {
 
-		// Random memory block size
-		int size = ((double)rand()/RAND_MAX) * (MAXR-1) + 1;
-		// Random block to free
-		int freeData = ((double)rand()/RAND_MAX) * 8 + 1;
-
 		// Allocate
 		if(((double) rand()/RAND_MAX) > PROBF) {
+			// Random memory block size
+			int size = ((double)rand()/RAND_MAX) * (MAXR-1) + 1;
+			// Allocate memory with that size
 			allocateMem(&heap[0], size, t%10);
 			printf("t=%d\n*", t);
 		}
 		// Free
 		else {
+			// Random block to free
+			int freeData = ((double)rand()/RAND_MAX) * 8 + 1;
+			// Free that block
 			freeMem(&heap[0], HEAPSZ, freeData);
 			printf("Ft=%d\n*", t);
 		}
 
 		// Print heap and free list
-		for (int i=1; i<HEAPSZ; i++) {
-			if (heap[i] == 0) printf("_");
+		for (int i=0; i<HEAPSZ; i++) {
+			if (heap[i] == -1) printf("_");
 			else printf("%d", heap[i]);
 		}
 		printf("\n");
-
+		printFreelist();
+		printf("\n\n");
 	}
 
 	return 0;
