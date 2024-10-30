@@ -2,19 +2,16 @@
 #include <stdlib.h>
 #include <time.h>
 
-// Parameters
-const int MAXE = 10;
-const int MAXR = 9;
-const int HEAPSZ = 100;
-const double PROBF = 0.3;
-int srandSwitch = 1; // A switch for srand, 1 to use current time as seed, 0 to use default seed (1)
-
 // Linked list to implement free lists and allocation list
 typedef struct node{
 	int index;
 	int size;
 	struct node* next;
 } Node;
+
+Node* freelistHead = NULL;
+Node* alloclistHead = NULL;
+int numAlloc = 0;
 
 void insertAtStart(Node** head, int index, int size) {
 	Node* new = malloc(sizeof(Node));
@@ -39,14 +36,10 @@ void insertAtEnd(Node** head, int index, int size) {
 	while (current->next != NULL) {
 		current = current->next;
 	}
-
 	current->next = new;
 }
 
-Node* freelistHead = NULL;
-Node* alloclistHead = NULL;
-int numAlloc = 0;
-
+// When allocate, update free at and sz, append to free list
 void allocateMem(int heap[], int maxsize, int data) {
 	// Random memory block size between 1 and maxsize
 	int size = ((double)rand()/RAND_MAX) * (maxsize-1) + 1;
@@ -60,7 +53,6 @@ void allocateMem(int heap[], int maxsize, int data) {
 		prev = current;
 		current = current->next;
 	}
-	// If reached the end of list without finding a block
 	if (current == NULL) {
 		printf("Unable to find block of memory with sufficient size.\n");
 		return;
@@ -73,20 +65,24 @@ void allocateMem(int heap[], int maxsize, int data) {
 		heap[i] = data;
 	}
 
+	//Debug 
+	printf("Allocate %d at %d", size, start);
+
+	// Add remaining free memory of block to free list if exists
+	if (current->size > size) {
+		insertAtEnd(&freelistHead, i, current->size - size);
+	}
+
 	// Delete allocated block off of free list
-	if (current == freelistHead) {
+	if (prev == current) {
 		Node* second = freelistHead->next;
 		free(freelistHead);
 		freelistHead = second;
 	}
 	else {
-		prev->next = current->next;
+		Node* next = current->next;
 		free(current);
-	}
-
-	// If there is leftover free memory, append to free list
-	if (current->size > size) {
-		insertAtEnd(&freelistHead, i, current->size - size);
+		prev->next = next;
 	}
 
 	// Store the allocation
@@ -96,7 +92,7 @@ void allocateMem(int heap[], int maxsize, int data) {
 }
 
 void freeMem(int heap[]) {
-	// Pick an allocation to free
+	// Pick a number between 0 and numAlloc
 	int toFree = ((double)rand()/RAND_MAX) * numAlloc;
 	
 	// Iterate allocation list til the picked allocation
@@ -108,20 +104,19 @@ void freeMem(int heap[]) {
 		cur = cur->next;
 		i++;
 	}
-
-	// Case of no allocation
 	if (cur == NULL) {
 		return;
 	}
-
-	// Free memory
 	int freeat = cur->index;
 	int freesz = cur->size;
+
+	// Free memory
 	for (int j=freeat; j < freeat + freesz; j++) {
 		heap[j] = -1;
 	}
 
 	// Remove from allocation list
+	// If the freed node is the head
 	if (cur == alloclistHead) {
 		Node *second = cur->next;
 		free(cur);
@@ -131,6 +126,7 @@ void freeMem(int heap[]) {
 		prev->next = cur->next;
 		free(cur);
 	}
+
 	numAlloc--;
 
 	// Prepend to free list
@@ -164,7 +160,14 @@ void printFreelist() {
 }
 
 int main() {
-	if (srandSwitch) srand(time(NULL)); 
+
+	// Parameters
+	const int MAXE = 1000;
+	const int MAXR = 9;
+	const int HEAPSZ = 5000;
+	const double PROBF = 0.3;
+	
+	int srandSwitch;
 
 	// Initialize heap
 	int heap[HEAPSZ];
@@ -174,16 +177,42 @@ int main() {
 
 	// At start, all memory is free
 	insertAtStart(&freelistHead, 0, HEAPSZ);
-	
+
+	// A switch for srand
+	int a;
+	printf("Srand switch? 1 for on, 0 for off: ");
+	scanf("%d", &a);
+	switch (a) {
+		case 0:
+			srandSwitch = 0;
+			break;
+		case 1:
+			srandSwitch = 1;
+			break;
+		default:
+			fputs("Invalid input.", stderr);
+			exit(-1);
+			break;
+	}
+	if (srandSwitch) srand(time(NULL)); // TOASK: run this once for whole program or once per rand() call
+
 	// Simulator
 	for (int t=1; t <= MAXE; t++) {
+
+		// Debug
+		printf("%d\n", numAlloc);
+		Node *cur = alloclistHead;
+		while (cur != NULL) {
+			printf("%d,%d ", cur->index, cur->size);
+			cur = cur->next;
+		}
+		printf("\n");
 
 		// Allocate
 		if(((double) rand()/RAND_MAX) > PROBF) {
 			allocateMem(&heap[0], MAXR, t%10);
 			printf("t=%d\n*", t);
 		}
-
 		// Free 
 		else {
 			freeMem(&heap[0]);
