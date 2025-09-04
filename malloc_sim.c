@@ -3,9 +3,9 @@
 #include <time.h>
 
 // Parameters
-const int MAXE = 1000;
+const int MAXE = 10;
 const int MAXR = 9;
-const int HEAPSZ = 5000;
+const int HEAPSZ = 50;
 const double PROBF = 0.3;
 int srandSwitch = 1; // A switch for srand, 1 is on, 0 is off
 
